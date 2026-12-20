@@ -47,8 +47,9 @@ constexpr std::string_view kUsage =
 template <typename T>
 T number(std::string_view flag, std::string_view text) {
     T value{};
-    const auto* end = text.data() + text.size();
-    const auto [ptr, ec] = std::from_chars(text.data(), end, value);
+    const std::string s(text);  // a string_view's data() need not be null-terminated
+    const char* end = s.c_str() + s.size();
+    const auto [ptr, ec] = std::from_chars(s.c_str(), end, value);
     if (ec != std::errc{} || ptr != end)
         throw std::invalid_argument(std::format("{}: not a number: '{}'", flag, text));
     return value;

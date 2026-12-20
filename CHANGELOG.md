@@ -26,6 +26,7 @@ All notable changes to this project are documented here. The format follows
 - The CLI prints shortest round-trip numbers, so readers get the exact doubles back.
 - Time grid and method dispatch moved from `main` into `Simulation`.
 - An exactly-cancelling closed-form sum now reports infinite cancellation instead of 1e300.
+- Built with `-ffp-contract=off`, so results don't depend on whether the CPU target has FMA.
 
 ## [2.0.0] - 2026-12-20
 

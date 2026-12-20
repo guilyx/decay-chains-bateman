@@ -19,7 +19,11 @@ if(MSVC)
 else()
   target_compile_options(bateman_options INTERFACE
     -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion
-    $<$<BOOL:${BATEMAN_WERROR}>:-Werror>)
+    $<$<BOOL:${BATEMAN_WERROR}>:-Werror>
+    # Never fuse a*b+c into one FMA: on CPUs that have FMA it rounds once
+    # instead of twice, so results would depend on the machine. With this off,
+    # the CLI is bit-reproducible, and the web port can match it exactly.
+    -ffp-contract=off)
   if(BATEMAN_SANITIZE)
     target_compile_options(bateman_options INTERFACE
       -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all)

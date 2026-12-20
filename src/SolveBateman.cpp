@@ -78,7 +78,7 @@ ClosedForm batemanClosedFormDetailed(std::span<const double> lambdas, double n0,
         throw std::domain_error("Bateman closed form: two decay constants are equal");
 
     const std::size_t n = lambdas.size();
-    ClosedForm out{Abundances(n, 0.0), 1.0};
+    ClosedForm out{.n = Abundances(n, 0.0), .cancellation = 1.0};
     double parentProduct = 1.0;  // l1 * ... * l(k-1)
     for (std::size_t k = 0; k < n; ++k) {
         double sum = 0.0;

@@ -123,7 +123,7 @@ flowchart LR
 <details>
 <summary><b>Q:</b> Why can the TypeScript port be bit-identical to the C++ for the matrix exponential and RK4, but not for the closed form?</summary>
 
-**A:** IEEE 754 requires `+ − × ÷` and `sqrt` to be correctly rounded, so the same operations in the same order give the same bits in C++ and JavaScript. `exp()` has no such guarantee: glibc and V8 may differ in the last bit, and the closed form calls it. Two things had to be right for this: the CLI prints the shortest round-trip form of each double (`std::format("{}")`), so the test reads back the exact numbers, and the port divides Taylor terms by `k` like the C++ does: `x * (1/k)` rounds differently from `x / k`. See `web/tests/parity.test.ts`.
+**A:** IEEE 754 requires `+ − × ÷` and `sqrt` to be correctly rounded, so the same operations in the same order give the same bits in C++ and JavaScript. `exp()` has no such guarantee: glibc and V8 may differ in the last bit, and the closed form calls it. Two things had to be right for this: the CLI prints the shortest round-trip form of each double (`std::format("{}")`), so the test reads back the exact numbers, the port divides Taylor terms by `k` like the C++ does (`x * (1/k)` rounds differently from `x / k`), and the C++ is built with `-ffp-contract=off`. Without that flag, GCC on a CPU target with FMA fuses `a*b + c` into one instruction that rounds once instead of twice: CI's Ubuntu 26.04 build changed the last bit of 23 RK4 rows and the parity test caught it. Reproduce it with `-march=x86-64-v3 -ffp-contract=fast`. See `web/tests/parity.test.ts`.
 </details>
 
 <details>
