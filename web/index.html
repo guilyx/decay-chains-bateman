@@ -67,6 +67,7 @@
       <section class="intro" aria-labelledby="title">
         <h1 id="title">Watch a decay chain unfold.</h1>
         <p id="blurb"></p>
+        <p class="jump"><a href="#why">Why this matters, and six things to try ↓</a></p>
       </section>
 
       <aside class="controls card" aria-label="Chain and solver settings">
@@ -100,6 +101,7 @@
           <h2 id="chart-title">Atoms of each member</h2>
           <span class="hint" id="chart-hint">log scales · hover or focus and use ← →</span>
         </div>
+        <p class="scene-banner" id="scene-banner" role="status" hidden></p>
         <div class="chart" id="chart"></div>
         <details class="table-view">
           <summary>Data table</summary>
@@ -116,6 +118,103 @@
           <table class="compare" id="compare"></table>
         </div>
         <p class="note" id="auto-note"></p>
+      </section>
+
+      <section class="why" id="why" aria-labelledby="why-title">
+        <header class="why-head">
+          <p class="eyebrow">Why this matters</p>
+          <h2 id="why-title">Almost nothing decays straight to stable.</h2>
+          <p class="lead">
+            Each decay makes a new nuclide with its own half-life. The Bateman equations say how
+            much of each one you have at any moment. That question comes up wherever radioactivity
+            does.
+          </p>
+        </header>
+
+        <ul class="uses" aria-label="Where decay chains show up">
+          <li>
+            <span class="tag">Radon at home</span>
+            <p>
+              Rn‑222 seeps from the ground into buildings. Most of the lung dose comes from its
+              short-lived daughters, such as Po‑218 and Po‑214, not from the gas itself. Health
+              agencies rank radon second only to smoking as a cause of lung cancer.
+            </p>
+          </li>
+          <li>
+            <span class="tag">Nuclear medicine</span>
+            <p>
+              Hospitals get technetium-99m (6 h) from generators of molybdenum-99 (66 h). The
+              daughter grows back toward transient equilibrium with its parent, which is why a
+              generator can be milked again about a day later.
+            </p>
+          </li>
+          <li>
+            <span class="tag">Reactors and spent fuel</span>
+            <p>
+              After shutdown, decaying fission products still give off a few percent of full power
+              as heat. Depletion codes solve thousands of coupled Bateman equations, typically with
+              matrix-exponential methods like the one on this page.
+            </p>
+          </li>
+          <li>
+            <span class="tag">Dating</span>
+            <p>
+              Pb‑210, the 22-year member of this chain, dates lake and sea sediments from roughly
+              the last century and a half. Uranium-series chains date corals and cave deposits back
+              hundreds of thousands of years.
+            </p>
+          </li>
+          <li>
+            <span class="tag">Nuclear forensics</span>
+            <p>
+              A daughter-to-parent ratio is a clock. It tells investigators when a sample of uranium
+              or plutonium was last chemically purified.
+            </p>
+          </li>
+        </ul>
+
+        <div class="why-grid">
+          <div class="why-build">
+            <h3>Why build it yourself</h3>
+            <dl>
+              <dt>A formula meets floating point</dt>
+              <dd>
+                The 1910 closed form is exact on paper. On a computer it divides by zero when two
+                half-lives match and cancels away its own digits while deep members are tiny.
+              </dd>
+              <dt>Stiffness you can see</dt>
+              <dd>
+                This chain runs from minutes (Po‑218) to decades (Pb‑210). An explicit ODE solver
+                has to crawl at the fastest pace for the whole span.
+              </dd>
+              <dt>Choosing a method</dt>
+              <dd>
+                Closed form, matrix exponential, or an ODE integrator: each is right somewhere. The
+                table above shows where.
+              </dd>
+              <dt>Testing numbers you can't eyeball</dt>
+              <dd>
+                Hand-computed cases, conservation of atoms, and a parity test that keeps this page
+                bit-identical to the C++. It caught a fused multiply-add on a new CI machine.
+              </dd>
+            </dl>
+          </div>
+          <div class="why-who">
+            <h3>Who it's for</h3>
+            <p>
+              Students of physics or numerical methods who want to see the equations behave. And
+              engineers who need to trust a formula before shipping it.
+            </p>
+            <p>
+              <a href="https://github.com/guilyx/decay-chains-bateman/blob/master/docs/LEARNING.md"
+                >Read the learning notes</a
+              >: 19 flashcards and five exercises.
+            </p>
+          </div>
+        </div>
+
+        <h3 class="try-title" id="try-title">What it teaches: try it</h3>
+        <div class="scenes" id="scenes" aria-labelledby="try-title"></div>
       </section>
     </main>
 

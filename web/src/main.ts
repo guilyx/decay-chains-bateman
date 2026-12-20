@@ -1,10 +1,13 @@
 import './style.css';
 import { type Method, METHODS, label, lambdaOf, simulate, timeGrid } from './bateman';
-import { type ChainPreset, PRESETS } from './chains';
+import { PRESETS } from './chains';
 import { AbundanceChart } from './chart';
 import { type Comparison, compare, maxRelDiff } from './compare';
 import { DAY, HOUR, YEAR, formatCount, formatDuration } from './format';
 import type { Rk4Request, Rk4Response } from './rk4.worker';
+import { renderSceneCards } from './scene-buttons';
+import { SCENES, applyScene } from './scenes';
+import { type State, defaults, fromHash, toHash } from './state';
 
 const N0 = 1e8;
 const POINTS = 200;
@@ -17,14 +20,6 @@ const METHOD_NAMES: Record<Method, string> = {
 };
 const SLIDER = { min: -3, max: 12 }; // log10 seconds
 
-interface State {
-  chain: ChainPreset;
-  span: number;
-  method: Method;
-  floor: number;
-  halfLives: number[];
-}
-
 const $ = (id: string): HTMLElement => {
   const e = document.getElementById(id);
   if (!e) throw new Error(`#${id} missing from index.html`);
@@ -35,46 +30,9 @@ const fmtMs = (ms: number) =>
   ms < 1 ? '< 1 ms' : ms < 1000 ? `${ms.toFixed(0)} ms` : `${(ms / 1000).toFixed(1)} s`;
 const fmtDiff = (d: number) => (d === 0 ? '0' : d < 1e-15 ? '< 10⁻¹⁵' : formatCount(d));
 
-// ---- state <-> URL hash ---------------------------------------------------
-
-function defaults(chain: ChainPreset = PRESETS[0]!): State {
-  return {
-    chain,
-    span: chain.span,
-    method: 'auto',
-    floor: 1,
-    halfLives: chain.chain.map((n) => n.halfLife),
-  };
-}
-
-function readHash(): State {
-  const p = new URLSearchParams(location.hash.slice(1));
-  const chain = PRESETS.find((c) => c.id === p.get('c')) ?? PRESETS[0]!;
-  const s = defaults(chain);
-  const span = Number(p.get('span'));
-  if (span > 0 && Number.isFinite(span)) s.span = span;
-  const m = p.get('m');
-  if (m && (METHODS as readonly string[]).includes(m)) s.method = m as Method;
-  if (p.get('f') === '1e-12') s.floor = 1e-12;
-  const hl = p.get('hl')?.split(',').map(Number);
-  if (hl?.length === s.halfLives.length && hl.every((v) => Number.isFinite(v) && v >= 0)) {
-    s.halfLives = s.halfLives.map((orig, i) => (orig === 0 ? 0 : hl[i]!));
-  }
-  return s;
-}
-
-function writeHash(s: State): void {
-  const p = new URLSearchParams({ c: s.chain.id, span: String(s.span), m: s.method });
-  if (s.floor !== 1) p.set('f', '1e-12');
-  if (s.halfLives.some((v, i) => v !== s.chain.chain[i]!.halfLife)) {
-    p.set('hl', s.halfLives.map((v) => Number(v.toPrecision(4))).join(','));
-  }
-  history.replaceState(null, '', `#${p.toString()}`);
-}
-
 // ---- controls -------------------------------------------------------------
 
-let state = readHash();
+let state: State = fromHash(location.hash);
 const chart = new AbundanceChart($('chart'));
 const worker = new Worker(new URL('./rk4.worker.ts', import.meta.url), { type: 'module' });
 let rk4Cache: { key: string; rows: number[][]; ms: number } | null = null;
@@ -210,7 +168,10 @@ function update(): void {
 }
 
 function render(): void {
-  writeHash(state);
+  history.replaceState(null, '', toHash(state));
+  // A scene stays highlighted until the state is changed by hand.
+  if (picked && picked.hash !== toHash(state)) picked = null;
+  scenes.setActive(picked?.id ?? null);
   chainSel.value = state.chain.id;
   buildSpans();
   floorSel.value = String(state.floor);
@@ -338,11 +299,23 @@ function drawTable(rows: number[][] | null, times: number[]): void {
     .join('')}</tbody></table>`;
 }
 
+// ---- "Show me" scenes -----------------------------------------------------
+
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let picked: { id: string; hash: string } | null = null;
+const scenes = renderSceneCards($('scenes'), $('scene-banner'), SCENES, (scene) => {
+  state = scene ? applyScene(scene) : defaults(state.chain);
+  picked = scene ? { id: scene.id, hash: toHash(state) } : null;
+  buildHalfLives();
+  render();
+  if (scene) $('chart-panel').scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' });
+});
+
 buildHalfLives();
 render();
 addEventListener('hashchange', () => {
-  // replaceState in writeHash doesn't fire this: only a pasted or edited URL does.
-  state = readHash();
+  // replaceState in render() does not fire this: only a pasted or edited URL does.
+  state = fromHash(location.hash);
   buildHalfLives();
   render();
 });

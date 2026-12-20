@@ -4,6 +4,20 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Explorer: a "Why this matters" section (where decay chains show up, why build it, who it's
+  for) and six "Show me" scenes that set the chain, half-lives and solver to show one idea each:
+  transient and secular equilibrium, no equilibrium, the formula dividing by zero, rounding noise,
+  stiffness. Their captions are checked against the numbers in `tests/scenes.test.ts`.
+- README "Why it matters" section.
+
+### Changed
+
+- Explorer state and its URL form moved to `web/src/state.ts`.
+
 ## [2.1.0] - 2026-12-20
 
 ### Added

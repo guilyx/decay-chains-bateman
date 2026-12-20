@@ -146,6 +146,9 @@ flowchart LR
 
 ## Try it yourself
 
+Warm-up: open the [explorer](https://guilyx.github.io/decay-chains-bateman/#why) and press each **Show me** button. Every scene matches a card above, and `web/tests/scenes.test.ts` checks that what each caption claims is true of the numbers.
+
+
 1. Add `--activity` to print activities `A = λN` (Bq) instead of atom counts, and an *atoms / activity* toggle in the web explorer.
    <details><summary>Hint</summary>Multiply each column by <code>lambdas[i]</code> in <code>main.cpp</code> (the stable member is 0). In the web, do it in <code>main.ts</code> before <code>chart.update</code>; activity is the curve that shows secular equilibrium best.</details>
 2. Add Po-214 to `radon222.txt` and check how much the other curves move.
