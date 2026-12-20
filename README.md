@@ -17,6 +17,17 @@ Simulate a radioactive decay chain over time: how much of each nuclide is there 
 
 An academic project from 2017 (physics, numerical methods), refreshed in 2026.
 
+## Why it matters
+
+Almost nothing decays straight to stable, and the Bateman equations say how much of each member you have at any moment. That shows up in:
+
+- **Radon at home:** most of the lung dose comes from radon's short-lived daughters, not the gas.
+- **Nuclear medicine:** Mo-99 → Tc-99m generators work because of transient equilibrium.
+- **Reactors:** decay heat after shutdown, and depletion codes that solve thousands of these equations.
+- **Dating and forensics:** Pb-210 dates recent sediments; parent-daughter ratios date when nuclear material was purified.
+
+Why build it: it's the smallest real problem where a textbook formula meets floating point. You get division by zero when two half-lives match, cancellation, stiffness, a choice between three solvers, and numbers that have to be tested rather than eyeballed. The explorer's **Show me** buttons set up each idea in one click.
+
 ## Learn from this project
 
 Exponential decay, the Bateman equations, and why the textbook formula needs care on a computer: division by zero, cancellation, stiff ODEs, rounding you can test bit for bit. Flashcards and exercises in [docs/LEARNING.md](docs/LEARNING.md).

@@ -255,7 +255,7 @@ code {
   display: grid;
   gap: 16px;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: 'intro' 'chart' 'controls' 'compare';
+  grid-template-areas: 'intro' 'chart' 'controls' 'compare' 'why';
 }
 @media (min-width: 960px) {
   .layout {
@@ -263,7 +263,8 @@ code {
     grid-template-areas:
       'intro intro'
       'controls chart'
-      'controls compare';
+      'controls compare'
+      'why why';
     align-items: start;
   }
 }
@@ -654,4 +655,188 @@ tbody th {
     color: var(--color-muted);
     font: 12px var(--font-sans);
   }
+}
+
+/* Jump link and scene banner */
+.jump {
+  margin: 10px 0 0;
+  font-size: 14px;
+}
+.scene-banner {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--color-line);
+  border-left: 3px solid var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-heading);
+  font-size: 13.5px;
+}
+.scene-banner[hidden] {
+  display: none;
+}
+
+/* Why this matters */
+.why {
+  grid-area: why;
+  margin-top: 24px;
+  padding-top: 28px;
+  border-top: 1px solid var(--color-line);
+  min-width: 0;
+}
+.why h3 {
+  color: var(--color-heading);
+  font: 600 16px/1.3 var(--font-display);
+  margin: 0 0 10px;
+}
+.why-head {
+  max-width: 760px;
+}
+.eyebrow {
+  margin: 0 0 6px;
+  font: 500 12px/1 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-accent);
+}
+.why-head h2 {
+  font-size: clamp(22px, 3vw, 28px);
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+.lead {
+  margin: 8px 0 0;
+}
+.uses {
+  list-style: none;
+  margin: 20px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+.uses li {
+  background: var(--color-bg-raised);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+}
+.uses p {
+  margin: 8px 0 0;
+  font-size: 14px;
+}
+.tag {
+  font: 500 12px/1 var(--font-mono);
+  color: var(--color-heading);
+}
+.tag::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  vertical-align: 2px;
+}
+.why-grid {
+  display: grid;
+  gap: 24px;
+  margin-top: 28px;
+}
+@media (min-width: 860px) {
+  .why-grid {
+    grid-template-columns: 2fr 1fr;
+  }
+}
+.why-build dl {
+  margin: 0;
+  display: grid;
+  gap: 4px 20px;
+}
+@media (min-width: 640px) {
+  .why-build dl {
+    grid-template-columns: 220px 1fr;
+  }
+}
+.why-build dt {
+  color: var(--color-heading);
+  font-weight: 500;
+  font-size: 14px;
+  padding-top: 8px;
+}
+.why-build dd {
+  margin: 0;
+  font-size: 14px;
+  padding-top: 8px;
+}
+@media (min-width: 640px) {
+  .why-build dt,
+  .why-build dd {
+    border-top: 1px solid var(--color-line);
+    padding-top: 10px;
+    padding-bottom: 6px;
+  }
+}
+.why-who p {
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+.try-title {
+  margin-top: 32px !important;
+}
+.scenes {
+  display: grid;
+  gap: 12px;
+}
+@media (min-width: 640px) {
+  .scenes {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (min-width: 1024px) {
+  .scenes {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+.scene {
+  display: flex;
+  flex-direction: column;
+  background: var(--color-bg-raised);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+}
+.scene h3 {
+  font-size: 15px;
+  margin: 0 0 6px;
+}
+.scene p {
+  margin: 0 0 12px;
+  font-size: 13.5px;
+  flex: 1;
+}
+.scene-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.scene .btn.small {
+  margin-left: 0;
+}
+.scene .btn[aria-pressed='true'] {
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+.scene:has(.btn[aria-pressed='true']) {
+  border-color: var(--color-accent);
+}
+.scene-card-link {
+  font-size: 12.5px;
 }
