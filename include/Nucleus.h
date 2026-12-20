@@ -1,35 +1,34 @@
-//Classe Nucleus
+#ifndef BATEMAN_NUCLEUS_H
+#define BATEMAN_NUCLEUS_H
 
-#ifndef NUCLEUS_H
-#define NUCLEUS_H
-#include <iostream>
 #include <string>
-#include <cmath>
-using namespace std;
 
-class Nucleus
-	{
-	private:
-	string fname;
-	int fz,fa;
-	double fHalfLife,fLambda;
+namespace bateman {
 
+// One member of a decay chain.
+class Nucleus {
+public:
+    Nucleus() = default;
+    Nucleus(std::string symbol, std::string name, int z, int a, double halfLifeSeconds);
 
-	public:
-	Nucleus();
-	Nucleus(int protons,int nucleons):fz(protons),fa(nucleons){}
-	Nucleus(string name,int protons,int nucleons):fname(name),fz(protons),fa(nucleons){}
+    [[nodiscard]] const std::string& symbol() const { return symbol_; }
+    [[nodiscard]] const std::string& name() const { return name_; }
+    [[nodiscard]] int z() const { return z_; }
+    [[nodiscard]] int a() const { return a_; }
+    [[nodiscard]] std::string label() const;  // "Rn-222", or just the symbol when A = 0
 
-	~Nucleus(){}
+    [[nodiscard]] bool isStable() const { return halfLife_ <= 0.0; }
+    [[nodiscard]] double halfLife() const { return halfLife_; }  // seconds, 0 = stable
+    [[nodiscard]] double lambda() const;  // decay constant ln(2)/T½ in 1/s, 0 if stable
 
-	int Getz();
-	int Geta();
-	void Setza(int,int);
-	string Getname();
-	void Setname(string);
-	void Setlambda();
-	void SetHalfLife(double);
-	double Getlambda();
-	};
+private:
+    std::string symbol_;
+    std::string name_;
+    int z_ = 0;
+    int a_ = 0;
+    double halfLife_ = 0.0;
+};
+
+}  // namespace bateman
 
 #endif

@@ -1,0 +1,6 @@
+# Three members with the SAME half-life (1 h): the textbook Bateman formula
+# divides by (lj - li) = 0 here. The matrix exponential and RK4 still work.
+0	0	A	A	b-	0	3600
+0	0	B	B	b-	0	3600
+0	0	C	C	b-	0	3600
+0	0	End	End	stable

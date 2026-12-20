@@ -1,44 +1,82 @@
-# The growth and decay of members of a radioactive series
+# decay-chains-bateman
 
-C++ Academic project (2017)
+Simulate a radioactive decay chain over time: how much of each nuclide is there after a minute, a day, a century. A C++20 CLI with three solvers that check each other, and a web explorer you can drag around.
 
-In nuclear physics, the Bateman equation is a mathematical model describing abundances and 
-activities in a decay chain as a function of time, based on the decay rates and initial abundances.
+[![CI](https://github.com/guilyx/decay-chains-bateman/actions/workflows/ci.yml/badge.svg)](https://github.com/guilyx/decay-chains-bateman/actions/workflows/ci.yml)
+[![Pages](https://github.com/guilyx/decay-chains-bateman/actions/workflows/pages.yml/badge.svg)](https://github.com/guilyx/decay-chains-bateman/actions/workflows/pages.yml)
+[![License: BSD-3-Clause](https://img.shields.io/badge/license-BSD--3--Clause-8b95f0?style=flat)](LICENSE)
+[![C++20](https://img.shields.io/badge/C%2B%2B-20-8b95f0?style=flat)](CMakeLists.txt)
+[![Explorer](https://img.shields.io/badge/explorer-live-8b95f0?style=flat)](https://guilyx.github.io/decay-chains-bateman/)
 
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/explorer-light.png">
+  <img alt="Decay chain explorer: half-life sliders on the left, log-log curves of all eight Rn-222 chain members from 1 second to 100 years with a crosshair readout, and a table comparing the closed form, matrix exponential, RK4 and auto solvers" src="docs/explorer.png">
+</picture>
 
-## Basic knowledge for the Bateman model
+**Explorer:** https://guilyx.github.io/decay-chains-bateman/ (once Pages is enabled)
 
-The solution of these equations leads to a general form for the activity of the n'th daughter in a series at any given time.
+An academic project from 2017 (physics, numerical methods), refreshed in 2026.
 
-This equation may be applied until the half-life of one of the daughters approaches or exceeds that of the first member of the series. (It is not necessary that each daughter be shorter lived than the one preceding it.)
+## Learn from this project
 
-Read [this document](http://www.ripphysics.com/EPA_RadNet/BatemanEquations.pdf) page 7 to understand the content of radon222.txt
-Basically, radon222.txt describes the major radiations of radon-222 and daughters.
+Exponential decay, the Bateman equations, and why the textbook formula needs care on a computer: division by zero, cancellation, stiff ODEs, rounding you can test bit for bit. Flashcards and exercises in [docs/LEARNING.md](docs/LEARNING.md).
 
-## How to
+## Quick start
 
-Clone the repository in a chosen path
+You need CMake ≥ 3.24, Ninja and a C++20 compiler (GCC 13 or Clang 18 are tested).
 
-```cd ~/path/...```
+```bash
+cmake --workflow --preset dev          # configure, build, test (Debug, -Werror)
+cmake --preset release && cmake --build --preset release
+./build/release/bateman > radon.csv    # t_s, then atoms per nuclide
+python3 scripts/plot.py radon.csv -o radon.png   # needs matplotlib
+```
 
-```git clone https://github.com/Guilyx/bateman-equations-project.git```
+Options: `bateman [chain.txt] [--t-max SECONDS] [--points K] [--linear] [--n0 ATOMS] [--method auto|closed|expm|rk4]`. Numbers are printed in shortest round-trip form.
 
-Compile the C++ project (might add a Cmake to build later on)
+Web explorer (Node 22):
 
-```g++ -o execute *.cpp```
+```bash
+cd web && npm ci && npm run dev
+```
 
-Execute with:
+## How it solves
 
-```./execute```
+| Method | What it is | Good at | Weak at |
+| :--- | :--- | :--- | :--- |
+| `closed` | Bateman's 1910 formula | exact, fast | equal decay constants (divides by 0); cancellation while deep members are tiny |
+| `expm` | `exp(A t)` by scaling and squaring | any chain, early times | tiny drift after many squarings (~1e-9 at 100 years) |
+| `rk4` | Runge-Kutta 4 on `dN/dt = A N` | any linear or nonlinear model | stiff chains: `h × λmax ≤ 0.1` means 1.2 × 10⁸ steps for 100 years |
+| `auto` | `closed`, falling back to `expm` when it can't be trusted | default | |
 
-## Architecture
+On the radon chain the three agree within 2e-7 (relative, for every count above one atom). The web port matches the CLI bit for bit for `expm` and `rk4`, and within 1e-14 for `closed`.
 
-4 Classes.
-* One to solve.
-* One to read.
-* One to ease the solving with a method.
-* One to handle protons, neutrons and half lives generations.
+## Chain files
 
-## Licence
+One nuclide per line, parent first: `Z A symbol name mode energy_MeV half_life_s`, and `stable` for the end. `#` starts a comment. [`radon222.txt`](radon222.txt) (Rn-222 at 3.8235 d, the others rounded) plus two teaching chains in [`chains/`](chains/). The CLI and the explorer read the same files.
 
-[BSD 3-Clause License](https://github.com/Guilyx/bateman-equations-project/blob/master/LICENSE)
+## Layout
+
+```
+include/ src/      Nucleus, Reader, SolveBateman (closed form + expm), NumericalMethod (RK4),
+                   Simulation (time grid + method dispatch), main
+tests/             GoogleTest suite, run by ctest
+web/               Vite + TypeScript explorer; web/tests/parity.test.ts compares it with the CLI
+scripts/plot.py    plot the CSV
+CMakePresets.json  dev, release, asan (AddressSanitizer + UBSan)
+```
+
+## Develop
+
+```bash
+cmake --workflow --preset asan                        # sanitizers
+clang-format --dry-run --Werror src/*.cpp include/*.h tests/*.cpp
+run-clang-tidy -p build/dev "$PWD/(src|include)/"
+cd web && npm run check                               # typecheck, lint, format, tests
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [CHANGELOG.md](CHANGELOG.md).
+
+## License
+
+[BSD 3-Clause](LICENSE)
