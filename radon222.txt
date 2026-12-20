@@ -1,4 +1,7 @@
-86	222	Rn	Radon		a	5.59		2.592e5
+# Radon-222 decay chain (uranium series), parent first.
+# Z  A    symbol name      mode  E(MeV)  half-life (s)
+# Half-lives are rounded except Rn-222 (3.8235 d). Check NNDC/ENSDF for current values.
+86	222	Rn	Radon		a	5.59		330350.4
 84	218	Po	Polonium	a	6.115		180
 82	214	Pb	Plomb		b-	1.024		1560
 83	214	Bi	Bismuth		b-	3.272		1140

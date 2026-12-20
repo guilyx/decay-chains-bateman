@@ -1,33 +1,22 @@
-#ifndef READER_H
-#define READER_H
+#ifndef BATEMAN_READER_H
+#define BATEMAN_READER_H
 
-#include <iostream>
-#include <stdlib.h>
-#include <fstream>
-#include <sstream>
+#include <istream>
 #include <string>
 #include <vector>
+
 #include "Nucleus.h"
-using namespace std;
 
-class Reader {
+namespace bateman {
 
-	private :
-	const char* fIn;
-	int fNCol;
-	string* fTab;
-	vector<Nucleus*> fNuclList;
+// Reads a chain file, one nuclide per line, parent first:
+//   Z  A  symbol  name  mode  energy_MeV  half_life_s
+//   82 206 Pb     Lead  stable
+// Blank lines and lines starting with '#' are skipped.
+// Throws std::runtime_error with the line number on bad input.
+std::vector<Nucleus> readChain(std::istream& in);
+std::vector<Nucleus> readChainFile(const std::string& path);
 
-	public :
-	Reader();
-	Reader(const char* name):fIn(name){}
-	~Reader(){}
-	void SetInputFile(const char*);
-	int GetNumberOfLinesInTextFile();
-	void SetNumber(int);
-	void FillListOfNuclei();
-	vector<Nucleus*> GetListOfNuclei();
+}  // namespace bateman
 
-
-};
 #endif

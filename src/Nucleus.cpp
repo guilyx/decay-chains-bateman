@@ -1,34 +1,15 @@
 #include "Nucleus.h"
 
-int Nucleus::Getz(){
-	return	fz;
-	}
+#include <cmath>
+#include <utility>
 
-int Nucleus::Geta(){
-	return fa;
-	}
+namespace bateman {
 
-void Nucleus::Setza(int n_protons,int n_nucleons){
-	fa = n_nucleons;
-	fz= n_protons;
-	}
+Nucleus::Nucleus(std::string symbol, std::string name, int z, int a, double halfLifeSeconds)
+    : symbol_(std::move(symbol)), name_(std::move(name)), z_(z), a_(a), halfLife_(halfLifeSeconds) {}
 
-void Nucleus::Setname(string name){
-	fname= name;
-	}
+std::string Nucleus::label() const { return symbol_ + "-" + std::to_string(a_); }
 
-void Nucleus::Setlambda(){
-	fLambda = log(2)/fHalfLife;
-	}
+double Nucleus::lambda() const { return isStable() ? 0.0 : std::log(2.0) / halfLife_; }
 
-void Nucleus::SetHalfLife(double halflife){
-	fHalfLife = halflife;
-	}
-
-string Nucleus::Getname(){
-	return fname;
-	}
-
-double Nucleus::Getlambda(){
-	return fLambda;
-	}
+}  // namespace bateman

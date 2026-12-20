@@ -1,102 +1,132 @@
 #include "SolveBateman.h"
 
+#include <algorithm>
+#include <cmath>
+#include <stdexcept>
 
-void SolveBateman ::SetListOfNuclei(vector<Nucleus*> list)
-	{
-	fNuclList = list;
-	}
+namespace bateman {
 
-void SolveBateman::SetIJ(int i_j)
-	{
-	fIJ=i_j;
-	}
+namespace {
 
-int SolveBateman::GetIJ()
-	{
-  return fIJ;
-	}
+using Matrix = std::vector<std::vector<double>>;
 
-NumericalMethod* nm = new NumericalMethod("RK4");
+Matrix multiply(const Matrix& x, const Matrix& y) {
+    const std::size_t n = x.size();
+    Matrix r(n, std::vector<double>(n, 0.0));
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t k = 0; k < n; ++k)
+            if (x[i][k] != 0.0)
+                for (std::size_t j = 0; j < n; ++j) r[i][j] += x[i][k] * y[k][j];
+    return r;
+}
 
-/*former function used to return the half life
-double lambda(double T_12)
-	{
-	double lambda = log(2)/T_12;
-	return lambda;
-}*/
+// Below this relative gap the closed form is no longer trusted (see the
+// "near-equal" test: at a gap of 1e-7 it already loses ~9 digits).
+constexpr double kClosedFormMinGap = 1e-3;
+constexpr double kMaxCancellation = 1e4;
 
-double pas= 36000;
+}  // namespace
 
-void SolveBateman ::Process()
-	{
-	int i,IJ,t;
-	double check;
-	IJ = GetIJ();
-	double *M_dt=new double[IJ-1]; //Time Matrix
-	double *V_Ni=new double[IJ]; //Cores Matrix
+double minRelativeGap(const std::vector<double>& lambdas) {
+    double gap = 1.0;
+    for (std::size_t i = 0; i < lambdas.size(); ++i)
+        for (std::size_t j = i + 1; j < lambdas.size(); ++j) {
+            const double big = std::max(std::fabs(lambdas[i]), std::fabs(lambdas[j]));
+            const double g = big == 0.0 ? 0.0 : std::fabs(lambdas[i] - lambdas[j]) / big;
+            gap = std::min(gap, g);
+        }
+    return gap;
+}
 
-	for(i=0 ; i < (IJ-1) ; i++)
-		{
-		M_dt[i]= fNuclList[i]->Getlambda(); //Fill up the Time matrix in function of lambdas
-		cout<<M_dt[i]<<endl;
-		}
+std::vector<double> batemanClosedForm(const std::vector<double>& lambdas, double n0, double t,
+                                      double* worstCancellation) {
+    if (minRelativeGap(lambdas) < 1e-12)
+        throw std::domain_error("Bateman closed form: two decay constants are equal");
 
+    const std::size_t n = lambdas.size();
+    std::vector<double> out(n, 0.0);
+    double parentProduct = 1.0;  // l1 * ... * l(k-1)
+    double worst = 1.0;
+    for (std::size_t k = 0; k < n; ++k) {
+        double sum = 0.0, sumAbs = 0.0;
+        for (std::size_t i = 0; i <= k; ++i) {
+            double denom = 1.0;
+            for (std::size_t j = 0; j <= k; ++j)
+                if (j != i) denom *= lambdas[j] - lambdas[i];
+            const double term = std::exp(-lambdas[i] * t) / denom;
+            sum += term;
+            sumAbs += std::fabs(term);
+        }
+        // sum |terms| / |sum|: how many times bigger the pieces are than the
+        // answer. Rounding error is about eps times this.
+        if (sumAbs > 0.0) worst = std::max(worst, sum == 0.0 ? 1e300 : sumAbs / std::fabs(sum));
+        out[k] = n0 * parentProduct * sum;
+        parentProduct *= lambdas[k];
+    }
+    if (worstCancellation) *worstCancellation = worst;
+    return out;
+}
 
-	V_Ni[0]=pow(10,8);
-	double **M_lamb = new double*[IJ];
+std::vector<double> matrixExponential(const std::vector<double>& lambdas, double n0, double t) {
+    const std::size_t n = lambdas.size();
+    if (n == 0) return {};
 
-	//Init
-	for(i=0;i<IJ;++i)
-    {
-		M_lamb[i]=new double [IJ];
-		if(i==0)
-			{
-			M_lamb[i][i]=(-1)*M_dt[0];
-			M_lamb[i][i+1]=0;
-			}
-		else
-			{
-			if(i==IJ-1)
-				{
-				M_lamb[i][i]=0;
-				M_lamb[i][i-1]= M_dt[i-1];
-				}
-			else
-				{
-				M_lamb[i][i] = (-1)*M_dt[i];
-				M_lamb[i][i-1]= M_dt[i-1];
-				}
-			}
-		}
+    // M = A t, lower bidiagonal.
+    Matrix m(n, std::vector<double>(n, 0.0));
+    for (std::size_t i = 0; i < n; ++i) {
+        m[i][i] = -lambdas[i] * t;
+        if (i > 0) m[i][i - 1] = lambdas[i - 1] * t;
+    }
 
-  //Time loop
-	for (t=0 ; t <= 350*24*60*60 ; t++)
-		{
-		for (i=0 ; i<IJ ; i++)
-			{
-			if(i==0)
-				{
-				V_Ni[0] = V_Ni[0] + nm->rk4(M_lamb[0][0],0,V_Ni[0],0);
-				}
-			else
-				{
-				V_Ni[i] = V_Ni[i] + nm->rk4(M_lamb[i][i],M_lamb[i][i-1],V_Ni[i],V_Ni[i-1]);
-				}
-			}
-		if(t==0)
-			{
-			V_Ni[0]=pow(10,8);
-			for(i=1; i < IJ ;i++)
-				{
-				V_Ni[i]=0;
-				}
-			}
-		for (i=0 ; i < IJ ; i++)
-			{
-			cout<<"Le nombre de noyau(x) du " << fNuclList[i]->Getname() <<"  à t = "<<t*180<<" secondes vaut : "<<V_Ni[i]<<endl;
-			check=V_Ni[0]+V_Ni[1]+V_Ni[2]+V_Ni[3]+V_Ni[4]+V_Ni[5]+V_Ni[6]+V_Ni[7];
-			cout << "Somme des noyaux = " << check << endl;
-			}
-		//ISSUE : Check = 10^7 whereas we should have Check = 10^8 (init value)
-		}
-		}
+    // Scale so ||M / 2^s||_1 <= 1/2, where a short Taylor series is accurate.
+    double norm = 0.0;
+    for (std::size_t j = 0; j < n; ++j) {
+        double col = 0.0;
+        for (std::size_t i = 0; i < n; ++i) col += std::fabs(m[i][j]);
+        norm = std::max(norm, col);
+    }
+    int s = 0;
+    if (norm > 0.5) s = static_cast<int>(std::ceil(std::log2(norm / 0.5)));
+    const double scale = std::ldexp(1.0, -s);
+    for (auto& row : m)
+        for (double& v : row) v *= scale;
+
+    // exp(B) = sum B^k / k!  (|B| <= 1/2, so 20 terms is far below 1e-16)
+    Matrix e(n, std::vector<double>(n, 0.0));
+    Matrix term(n, std::vector<double>(n, 0.0));
+    for (std::size_t i = 0; i < n; ++i) e[i][i] = term[i][i] = 1.0;
+    for (int k = 1; k <= 20; ++k) {
+        term = multiply(term, m);
+        for (std::size_t i = 0; i < n; ++i)
+            for (std::size_t j = 0; j < n; ++j) {
+                term[i][j] /= k;
+                e[i][j] += term[i][j];
+            }
+    }
+    // exp(M) = exp(B)^(2^s). Every entry of exp(B) is >= 0 here, so the
+    // squarings add no cancellation.
+    for (int k = 0; k < s; ++k) e = multiply(e, e);
+
+    std::vector<double> out(n);
+    for (std::size_t i = 0; i < n; ++i) out[i] = n0 * std::max(0.0, e[i][0]);
+    return out;
+}
+
+std::vector<double> solve(const std::vector<double>& lambdas, double n0, double t) {
+    if (minRelativeGap(lambdas) < kClosedFormMinGap) return matrixExponential(lambdas, n0, t);
+    double cancellation = 1.0;
+    auto out = batemanClosedForm(lambdas, n0, t, &cancellation);
+    // Above 1e4, fewer than ~12 significant digits survive: use the
+    // matrix exponential instead (typical at very early times).
+    if (cancellation > kMaxCancellation) return matrixExponential(lambdas, n0, t);
+    return out;
+}
+
+std::vector<double> lambdasOf(const std::vector<Nucleus>& chain) {
+    std::vector<double> l;
+    l.reserve(chain.size());
+    for (const auto& nu : chain) l.push_back(nu.lambda());
+    return l;
+}
+
+}  // namespace bateman

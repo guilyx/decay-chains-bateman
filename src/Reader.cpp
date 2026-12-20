@@ -1,50 +1,49 @@
 #include "Reader.h"
 
-void Reader::SetInputFile(const char* input)
-	{
-	fIn=input;
-	}
+#include <fstream>
+#include <sstream>
+#include <stdexcept>
 
-void Reader::SetNumber(int nb)
-	{
-	fNCol=nb;
-	}
+namespace bateman {
 
-int Reader::GetNumberOfLinesInTextFile()
-	{
-  // Get the number of lines of the input text file
-  int nb = 0;
-  ifstream in(fIn , ios::in);
-  string ligne;
-  while(getline(in, ligne)) nb++;
-  in.close();
-  cout << "The file " << fIn << " contains " << nb << " lines." <<endl;
-  SetNumber(nb);
-  return nb;
-	}
+std::vector<Nucleus> readChain(std::istream& in) {
+    std::vector<Nucleus> chain;
+    std::string line;
+    int lineNo = 0;
+    while (std::getline(in, line)) {
+        ++lineNo;
+        const auto first = line.find_first_not_of(" \t\r");
+        if (first == std::string::npos || line[first] == '#') continue;
 
-//Fill the array of Nucleus with the entery file infos
-void Reader::FillListOfNuclei()
-	{
-	GetNumberOfLinesInTextFile();
-	ifstream in(fIn , ios::in);
-	string ligne;
-	fTab = new string[fNCol];
-	for(int i=0 ; i < fNCol ; i++)
-		{
-		getline(in, ligne);
-		istringstream iss(ligne);
-
-		iss>>fTab[0]>>fTab[1]>>fTab[2]>>fTab[3]>>fTab[4]>>fTab[5]>>fTab[6];
-
-		Nucleus* Ni= new Nucleus(fTab[3],atoi(fTab[0].c_str()),atoi(fTab[1].c_str()));
-		Ni->SetHalfLife(atof(fTab[6].c_str()));
-		Ni->Setlambda();
-
-		fNuclList.push_back(Ni);
-		cout<<fNuclList[i]->Getz()<<endl;
-		}
-	}
-	vector<Nucleus*> Reader::GetListOfNuclei(){
-	return fNuclList;
+        std::istringstream iss(line);
+        int z = 0, a = 0;
+        std::string symbol, name, mode;
+        if (!(iss >> z >> a >> symbol >> name >> mode)) {
+            throw std::runtime_error("line " + std::to_string(lineNo) +
+                                     ": expected Z A symbol name mode");
+        }
+        double halfLife = 0.0;  // stable
+        if (mode != "stable") {
+            double energy = 0.0;
+            if (!(iss >> energy >> halfLife) || halfLife <= 0.0) {
+                throw std::runtime_error("line " + std::to_string(lineNo) +
+                                         ": expected energy and a positive half-life in seconds");
+            }
+        }
+        if (!chain.empty() && chain.back().isStable()) {
+            throw std::runtime_error("line " + std::to_string(lineNo) +
+                                     ": nothing can follow a stable nuclide");
+        }
+        chain.emplace_back(symbol, name, z, a, halfLife);
+    }
+    if (chain.empty()) throw std::runtime_error("empty decay chain");
+    return chain;
 }
+
+std::vector<Nucleus> readChainFile(const std::string& path) {
+    std::ifstream in(path);
+    if (!in) throw std::runtime_error("cannot open " + path);
+    return readChain(in);
+}
+
+}  // namespace bateman
