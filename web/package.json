@@ -1,0 +1,41 @@
+{
+  "name": "decay-chains-bateman-explorer",
+  "private": true,
+  "version": "2.1.0",
+  "description": "Explore radioactive decay chains in the browser: half-life sliders, live abundance curves, three Bateman solvers side by side.",
+  "homepage": "https://guilyx.github.io/decay-chains-bateman/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/guilyx/decay-chains-bateman.git",
+    "directory": "web"
+  },
+  "license": "BSD-3-Clause",
+  "author": "Erwin Lejeune (https://github.com/guilyx)",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "fixtures": "bash scripts/fixtures.sh",
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm test"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.12",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.3",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.76.0",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}

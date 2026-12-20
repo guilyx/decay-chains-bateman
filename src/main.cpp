@@ -3,19 +3,25 @@
 //   bateman [chain.txt] [--t-max S] [--points K] [--linear] [--n0 N]
 //           [--method auto|closed|expm|rk4]
 //
-// Columns: t_s, then one per nuclide (number of atoms). Notes go to stderr.
+// Columns: t_s, then one per nuclide (number of atoms). Numbers are printed
+// in their shortest round-trip form, so a reader gets the exact double back.
+// Notes go to stderr.
 
-#include <algorithm>
-#include <cmath>
+#include <charconv>
 #include <cstdio>
-#include <cstdlib>
+#include <exception>
+#include <format>
 #include <iostream>
+#include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
+#include <system_error>
 #include <vector>
 
-#include "NumericalMethod.h"
 #include "Reader.h"
+#include "Simulation.h"
 #include "SolveBateman.h"
 
 #ifndef BATEMAN_DEFAULT_CHAIN
@@ -24,117 +30,98 @@
 
 namespace {
 
+using bateman::Method;
+
 struct Options {
     std::string chainFile = BATEMAN_DEFAULT_CHAIN;
-    double tMax = 100 * 365.25 * 86400.0;  // 100 years
-    int points = 400;
-    bool linear = false;
+    bateman::TimeGrid grid;
     double n0 = 1e8;
-    std::string method = "auto";
+    Method method = Method::Auto;
+    bool help = false;
 };
 
-void usage() {
-    std::cerr << "usage: bateman [chain.txt] [--t-max SECONDS] [--points K] [--linear]\n"
-                 "               [--n0 ATOMS] [--method auto|closed|expm|rk4]\n";
+constexpr std::string_view kUsage =
+    "usage: bateman [chain.txt] [--t-max SECONDS] [--points K] [--linear]\n"
+    "               [--n0 ATOMS] [--method auto|closed|expm|rk4]\n";
+
+template <typename T>
+T number(std::string_view flag, std::string_view text) {
+    T value{};
+    const auto* end = text.data() + text.size();
+    const auto [ptr, ec] = std::from_chars(text.data(), end, value);
+    if (ec != std::errc{} || ptr != end)
+        throw std::invalid_argument(std::format("{}: not a number: '{}'", flag, text));
+    return value;
 }
 
-Options parse(int argc, char** argv) {
+Options parse(std::span<char*> args) {
     Options o;
-    for (int i = 1; i < argc; ++i) {
-        const std::string a = argv[i];
-        auto value = [&]() -> std::string {
-            if (i + 1 >= argc) throw std::invalid_argument(a + " needs a value");
-            return argv[++i];
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        const std::string_view a = args[i];
+        const auto value = [&]() -> std::string_view {
+            if (i + 1 >= args.size())
+                throw std::invalid_argument(std::format("{} needs a value", a));
+            return args[++i];
         };
         if (a == "-h" || a == "--help") {
-            usage();
-            std::exit(0);
+            o.help = true;
         } else if (a == "--t-max") {
-            o.tMax = std::stod(value());
+            o.grid.tMax = number<double>(a, value());
         } else if (a == "--points") {
-            o.points = std::stoi(value());
+            o.grid.points = number<int>(a, value());
         } else if (a == "--linear") {
-            o.linear = true;
+            o.grid.linear = true;
         } else if (a == "--n0") {
-            o.n0 = std::stod(value());
+            o.n0 = number<double>(a, value());
         } else if (a == "--method") {
-            o.method = value();
-        } else if (!a.empty() && a[0] == '-') {
-            throw std::invalid_argument("unknown option " + a);
+            const auto v = value();
+            const auto m = bateman::parseMethod(v);
+            if (!m) throw std::invalid_argument(std::format("unknown method '{}'", v));
+            o.method = *m;
+        } else if (a.starts_with('-')) {
+            throw std::invalid_argument(std::format("unknown option '{}'", a));
         } else {
             o.chainFile = a;
         }
     }
-    if (o.tMax <= 0 || o.points < 2) throw std::invalid_argument("need --t-max > 0, --points >= 2");
-    if (o.method != "auto" && o.method != "closed" && o.method != "expm" && o.method != "rk4")
-        throw std::invalid_argument("unknown method " + o.method);
     return o;
-}
-
-// t = 0, then `points` times up to tMax (log-spaced from 1 s unless linear).
-std::vector<double> timeGrid(const Options& o) {
-    std::vector<double> ts{0.0};
-    const double t0 = std::min(1.0, o.tMax / o.points);
-    for (int k = 0; k < o.points; ++k) {
-        const double f = static_cast<double>(k) / (o.points - 1);  // 0 .. 1
-        ts.push_back(o.linear ? (k + 1) * o.tMax / o.points : t0 * std::pow(o.tMax / t0, f));
-    }
-    return ts;
 }
 
 }  // namespace
 
 int main(int argc, char** argv) {
-    using namespace bateman;
     try {
-        const Options o = parse(argc, argv);
-        const auto chain = readChainFile(o.chainFile);
-        const auto lambdas = lambdasOf(chain);
+        const Options o = parse(std::span(argv, static_cast<std::size_t>(argc)).subspan(1));
+        if (o.help) {
+            std::cout << kUsage;
+            return 0;
+        }
+        const auto chain = bateman::readChainFile(o.chainFile);
+        const auto lambdas = bateman::lambdasOf(chain);
+        const auto times = bateman::timeGrid(o.grid);
 
-        std::cerr << "chain: " << o.chainFile << "\n";
+        std::cerr << std::format("chain: {}\n", o.chainFile);
         for (const auto& nu : chain) {
-            std::cerr << "  " << nu.label() << "  ";
             if (nu.isStable())
-                std::cerr << "stable\n";
+                std::cerr << std::format("  {:8} stable\n", nu.label());
             else
-                std::cerr << "T1/2 = " << nu.halfLife() << " s, lambda = " << nu.lambda() << " /s\n";
+                std::cerr << std::format("  {:8} T1/2 = {:g} s, lambda = {:g} /s\n", nu.label(),
+                                         nu.halfLife(), nu.lambda());
         }
+        std::cerr << std::format("method: {}\n", bateman::methodName(o.method));
 
-        const std::string method = o.method;
-        std::cerr << "method: " << method << "\n";
-
-        std::cout << "t_s";
-        for (const auto& nu : chain) std::cout << "," << nu.label();
-        std::cout << "\n";
-
-        const double lambdaMax = *std::max_element(lambdas.begin(), lambdas.end());
-        std::vector<double> state(chain.size(), 0.0);
-        state[0] = o.n0;
-        double tPrev = 0.0;
-        for (double t : timeGrid(o)) {
-            std::vector<double> n;
-            if (method == "auto") {
-                n = solve(lambdas, o.n0, t);
-            } else if (method == "closed") {
-                n = batemanClosedForm(lambdas, o.n0, t);
-            } else if (method == "expm") {
-                n = matrixExponential(lambdas, o.n0, t);
-            } else {
-                // March from the previous row; keep h * lambda_max <= 0.1.
-                const double dt = t - tPrev;
-                const long steps =
-                    std::max(1L, static_cast<long>(std::ceil(dt * lambdaMax / 0.1)));
-                if (dt > 0) state = rk4Advance(lambdas, state, dt, steps);
-                n = state;
-                tPrev = t;
-            }
-            std::printf("%.6g", t);
-            for (double v : n) std::printf(",%.10g", v);
-            std::printf("\n");
+        std::string out = "t_s";
+        for (const auto& nu : chain) out += "," + nu.label();
+        out += '\n';
+        const auto rows = bateman::simulate(lambdas, o.n0, times, o.method);
+        for (std::size_t r = 0; r < rows.size(); ++r) {
+            out += std::format("{}", times[r]);
+            for (const double v : rows[r]) out += std::format(",{}", v);
+            out += '\n';
         }
+        std::fputs(out.c_str(), stdout);
     } catch (const std::exception& e) {
-        std::cerr << "bateman: " << e.what() << "\n";
-        usage();
+        std::cerr << "bateman: " << e.what() << "\n" << kUsage;
         return 1;
     }
     return 0;

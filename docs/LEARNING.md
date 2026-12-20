@@ -1,6 +1,6 @@
 # Learning notes: decay-chains-bateman
 
-A 2017 academic project: simulate the radon-222 decay chain with the Bateman equations. The 2019 code integrated the equations by hand and had bugs (wrong radon half-life, atoms appearing from nowhere); the 2026 refresh solves them three ways and makes the solvers check each other. After reading this you'll know how decay chains behave and what goes wrong when you put a textbook formula on a computer.
+A 2017 academic project: simulate the radon-222 decay chain with the Bateman equations. The 2019 code integrated the equations by hand and had bugs (wrong radon half-life, atoms appearing from nowhere); the 2026 refresh solves them three ways, makes the solvers check each other, and ports them to a web explorer that is tested against the C++. After reading this you'll know how decay chains behave, what goes wrong when you put a textbook formula on a computer, and how a modern C++20 project keeps itself honest.
 
 ## Concept map
 
@@ -14,15 +14,19 @@ flowchart LR
   CF -->|equal λ: ÷0<br/>early t: cancellation| EX
   RK -->|stiff: h λmax small| ST[Stiffness]
   CF --> EQ[Transient and secular<br/>equilibrium]
+  EX --> WEB[TypeScript port<br/>bit-identical to the CLI]
+  RK --> WEB
 ```
 
-- **Half-life → decay constant**: `λ = ln 2 / T½`. [src/Nucleus.cpp#L13](../src/Nucleus.cpp#L13)
-- **The chain as a linear ODE**: parent feeds child, everyone decays. [src/NumericalMethod.cpp#L11](../src/NumericalMethod.cpp#L11)
-- **Closed form**, with its cancellation measure. [src/SolveBateman.cpp#L41](../src/SolveBateman.cpp#L41)
-- **Matrix exponential**, scaling and squaring. [src/SolveBateman.cpp#L70](../src/SolveBateman.cpp#L70)
-- **Picking a method**: when to trust the formula. [src/SolveBateman.cpp#L115](../src/SolveBateman.cpp#L115)
-- **RK4 and stiffness**. [src/NumericalMethod.cpp#L26](../src/NumericalMethod.cpp#L26), step size in [src/main.cpp#L123](../src/main.cpp#L123)
-- **Hand-computed checks**: [tests/test_bateman.cpp](../tests/test_bateman.cpp)
+- **Half-life → decay constant**: `λ = ln 2 / T½`. [src/Nucleus.cpp#L17](../src/Nucleus.cpp#L17)
+- **The chain as a linear ODE**: parent feeds child, everyone decays. [src/NumericalMethod.cpp#L12](../src/NumericalMethod.cpp#L12)
+- **Closed form**, with its cancellation measure. [src/SolveBateman.cpp#L76](../src/SolveBateman.cpp#L76)
+- **Matrix exponential**, scaling and squaring. [src/SolveBateman.cpp#L110](../src/SolveBateman.cpp#L110)
+- **Picking a method**: when to trust the formula. [src/SolveBateman.cpp#L143](../src/SolveBateman.cpp#L143)
+- **RK4 and stiffness**. [src/NumericalMethod.cpp#L27](../src/NumericalMethod.cpp#L27), step size in [src/Simulation.cpp#L63](../src/Simulation.cpp#L63)
+- **Hand-computed checks** (GoogleTest): [tests/test_bateman.cpp](../tests/test_bateman.cpp)
+- **The web port and its parity test**: [web/src/bateman.ts](../web/src/bateman.ts), [web/tests/parity.test.ts](../web/tests/parity.test.ts)
+- **Tooling**: presets, sanitizers, GoogleTest via FetchContent in [CMakePresets.json](../CMakePresets.json) and [CMakeLists.txt](../CMakeLists.txt); [.clang-tidy](../.clang-tidy)
 
 ## Flashcards
 
@@ -41,13 +45,13 @@ flowchart LR
 <details>
 <summary><b>Q:</b> Hand-compute: parent T½ = 10 h, daughter T½ = 5 h, stable end. What's left after 10 h, from N0 = 1000?</summary>
 
-**A:** Parent: 500. Daughter: `N0 λ1/(λ2−λ1) (e^(−λ1t) − e^(−λ2t))`. Here `λ2 = 2λ1`, so the prefactor is 1, and the bracket is `1/2 − 1/4`: 250. Stable end: the rest, 250. `twoMemberByHand()` checks all four solvers against these numbers.
+**A:** Parent: 500. Daughter: `N0 λ1/(λ2−λ1) (e^(−λ1t) − e^(−λ2t))`. Here `λ2 = 2λ1`, so the prefactor is 1, and the bracket is `1/2 − 1/4`: 250. Stable end: the rest, 250. `HandComputed.TwoMemberChainAllSolvers` checks all four solvers against these numbers; it's the *Textbook* chain in the web explorer.
 </details>
 
 <details>
 <summary><b>Q:</b> Why does the textbook Bateman formula break when two decay constants are equal?</summary>
 
-**A:** Every term divides by `∏ (λj − λi)`. If `λ1 = λ2` that's 0/0. The true answer is the limit, `N2 = N0 λt e^(−λt)` (and `N0 (λt)²/2 e^(−λt)` for a third equal member). `batemanClosedForm` throws `std::domain_error`; the matrix exponential has no division and gets the limit right. Test: `equalDecayConstants()`.
+**A:** Every term divides by `∏ (λj − λi)`. If `λ1 = λ2` that's 0/0. The true answer is the limit, `N2 = N0 λt e^(−λt)` (and `N0 (λt)²/2 e^(−λt)` for a third equal member). `batemanClosedForm` throws `std::domain_error`; the matrix exponential has no division and gets the limit right. Test: `EqualDecayConstants.ClosedFormThrowsOthersGiveTheLimit`. Try the *Equal half-lives* chain in the explorer with *closed form* selected.
 </details>
 
 <details>
@@ -59,43 +63,31 @@ flowchart LR
 <details>
 <summary><b>Q:</b> Spot the problem: Pb-210 after 1 ms. Closed form says 1.36e-8 atoms. True value?</summary>
 
-**A:** Early on, member k grows like `N0 λ1…λ(k−1) t^(k−1)/(k−1)!`: for Pb-210 (5th member) that's ~9.1e-21. The closed form builds that tiny number as a sum of much larger terms that almost cancel, so what's left is rounding noise around 1e-8 atoms (on its own it even gives −6e-11 atoms of Bi-210 at t = 0). `batemanClosedForm` measures `Σ|terms| / |Σ terms|`; above 1e4, `solve()` uses the matrix exponential. Test: `earlyTimesByHand()`.
+**A:** Early on, member k grows like `N0 λ1…λ(k−1) t^(k−1)/(k−1)!`: for Pb-210 (5th member) that's ~9.1e-21. The closed form builds that tiny number as a sum of much larger terms that almost cancel, so what's left is rounding noise around 1e-8 atoms (on its own it even gives −6e-11 atoms of Bi-210 at t = 0). `batemanClosedFormDetailed` measures `Σ|terms| / |Σ terms|`; above 1e4, `solve()` uses the matrix exponential. It lasts longer than you'd guess: for the stable end, Pb-206, the factor stays above 1e4 for the first month or so (measured: 4e4 at 25 d, 4e3 at 62 d), so on a 100-year grid `auto` uses the matrix exponential at 139 of 201 times. Test: `Radon.EarlyTimesByHand`.
 </details>
 
 <details>
-<summary><b>Q:</b> What is transient equilibrium, with numbers from this chain?</summary>
+<summary><b>Q:</b> Transient vs secular equilibrium, with numbers from this chain?</summary>
 
-**A:** A short-lived daughter (Po-218, 3 min) under a longer-lived parent (Rn-222, 3.8 d) quickly settles to a fixed activity ratio `A_d / A_p = λd / (λd − λp)`, here ≈ 1.0005. After that, the daughter decays "at the parent's pace". In the plot, Po-218, Pb-214 and Bi-214 plateau after ~1 h and fall with radon. Test: `transientEquilibrium()`.
+**A:** *Transient*: a short-lived daughter (Po-218, 3 min) under a longer-lived parent (Rn-222, 3.8 d) settles to a fixed activity ratio `A_d / A_p = λd / (λd − λp)`, here ≈ 1.0005, and then decays at the parent's pace: Po-218, Pb-214 and Bi-214 plateau after ~1 h and fall with radon. *Secular*: the limit `λp ≪ λd`, where the ratio is 1. At 100 years Pb-210 (22 y) and Bi-210 (5 d) both show 4.27e-3 Bq; Po-210 (138 d) is 1.8 % higher, because 138 d is not that small next to 22 y. Test: `Radon.TransientEquilibrium`.
 </details>
 
 <details>
-<summary><b>Q:</b> And secular equilibrium?</summary>
+<summary><b>Q:</b> Why is "the total stays N0" such a good test, and why did the 2019 RK4 fail it?</summary>
 
-**A:** The limit where the parent is so long-lived that `λp ≪ λd`: the daughter's activity equals the parent's. At 100 years the program gives Pb-210 (22 y) activity 4.27e-3 Bq and Bi-210 (5 d) 4.27e-3 Bq. Po-210 (138 d) is 1.8 % higher, because 138 d is not that small next to 22 y; the transient formula predicts it.
-</details>
-
-<details>
-<summary><b>Q:</b> Why is "the total number of atoms stays N0" such a good test?</summary>
-
-**A:** The chain ends in stable Pb-206, so atoms only move down the chain. The columns of `A` sum to zero, so `Σ Ni` is constant exactly. It checks every member at once with no hand computation. The 2019 code drifted by up to 0.04 % (1.00036e8 atoms from 1e8), so it had a bug. Test: `radonConservationAndAgreement()`.
-</details>
-
-<details>
-<summary><b>Q:</b> Why did the 2019 RK4 create atoms?</summary>
-
-**A:** It advanced each member separately with its parent held constant during the four RK4 stages, and used the parent's *already updated* value from the same step. The coupling term was then neither RK4 nor consistent between parent and child, so what left the parent didn't equal what arrived in the child. The fix (`rk4Advance`) advances the whole vector together: each stage evaluates `A N` for all members.
+**A:** The chain ends in stable Pb-206, so atoms only move down the chain: the columns of `A` sum to zero and `Σ Ni` is constant. One check covers every member with no hand computation. The 2019 code drifted to 1.00036e8 from 1e8 because it stepped each member on its own, with the parent frozen during the RK4 stages and already updated from the same step, so what left the parent never equalled what arrived in the child. `rk4Advance` steps the whole vector together. Test: `Radon.ConservationAndAgreement`.
 </details>
 
 <details>
 <summary><b>Q:</b> Spot the bug: radon222.txt, 2019, Rn-222 half-life = 2.592e5 s.</summary>
 
-**A:** That's exactly 3.0 days; Rn-222's is 3.8235 days (330 350.4 s). The simulation showed radon halving at 259 200 s. It's fixed, and `radonHalfLife()` checks "one half-life → half left". The other half-lives in the file are rounded (e.g. Po-218 is 180 s in the file vs ~3.1 min); an exercise below updates them.
+**A:** That's exactly 3.0 days; Rn-222's is 3.8235 days (330 350.4 s). The simulation showed radon halving at 259 200 s. It's fixed, and `Radon.HalfLife` checks "one half-life → half left". The other half-lives in the file are rounded (e.g. Po-218 is 180 s in the file vs ~3.1 min); an exercise below updates them.
 </details>
 
 <details>
 <summary><b>Q:</b> Why does RK4 need ~10⁸ steps for 100 years of radon?</summary>
 
-**A:** The problem is **stiff**: λ spans 3.9e-3 /s (Po-218) to 1e-9 /s (Pb-210). Explicit RK4 is only stable for `h λmax < ~2.8` and only accurate well below that, so `main.cpp` keeps `h λmax ≤ 0.1`. 3.16e9 s × 3.85e-3 / 0.1 ≈ 1.2e8 steps (5 s here). Implicit methods (backward Euler, BDF) take big steps safely; the closed form doesn't step at all.
+**A:** The problem is **stiff**: λ spans 3.9e-3 /s (Po-218) to 1e-9 /s (Pb-210). Explicit RK4 is only stable for `h λmax < ~2.8` and only accurate well below that, so `simulate()` keeps `h λmax ≤ 0.1`. 3.16e9 s × 3.85e-3 / 0.1 ≈ 1.2e8 steps: 5 s in C++, 22 s in the browser, where the explorer runs it in a Web Worker so the page stays usable. Implicit methods (backward Euler, BDF) take big steps safely; the closed form doesn't step at all.
 </details>
 
 <details>
@@ -108,6 +100,30 @@ flowchart LR
 <summary><b>Q:</b> How does "scaling and squaring" compute exp(A t), and what does it cost?</summary>
 
 **A:** Pick s so `‖A t / 2^s‖ ≤ 1/2`, sum a short Taylor series for that small matrix, then square the result s times: `exp(M) = exp(M/2^s)^(2^s)`. Each squaring compounds rounding: an error ε in the small exponential becomes ~2^s ε. At 95 years s ≈ 25, and the atom total drifts by ~1e-9. That's why the test allows 1e-8 for it and 1e-12 for the closed form.
+</details>
+
+<details>
+<summary><b>Q:</b> Why do the solvers take <code>std::span&lt;const double&gt;</code> instead of <code>const std::vector&lt;double&gt;&amp;</code>?</summary>
+
+**A:** A span is a pointer plus a length: it accepts a vector, an array or a slice without copying and without tying the API to one container. The functions only read the decay constants, so `const double` says so in the type. `lambdasOf` builds its vector with `std::views::transform(&Nucleus::lambda)`, a C++20 range adaptor. See `include/SolveBateman.h`.
+</details>
+
+<details>
+<summary><b>Q:</b> Sanitizers vs clang-tidy: which catches what? Which would have caught the 2019 <code>fTab</code> overflow?</summary>
+
+**A:** AddressSanitizer and UBSan are *dynamic*: they instrument the build and abort when a run actually overflows a buffer, leaks, or hits undefined behaviour. The 2019 heap overflow happens on any chain shorter than 7 lines, so ASan would have stopped it on the first such run. clang-tidy is *static*: it reads the code. Here it flagged `std::log(2.0)` (use `std::numbers::ln2`) and an `enum class` wider than it needs. CI runs both: `cmake --workflow --preset asan` and `run-clang-tidy`.
+</details>
+
+<details>
+<summary><b>Q:</b> What do <code>CMakePresets.json</code> and <code>FIND_PACKAGE_ARGS</code> buy you?</summary>
+
+**A:** Presets name whole configurations (`dev`, `release`, `asan`) so CI, IDEs and people run the same thing: `cmake --workflow --preset dev` configures, builds and tests in one command. `FetchContent_Declare(... FIND_PACKAGE_ARGS NAMES GTest)` (CMake 3.24) uses an installed GoogleTest if there is one and downloads it otherwise. Warnings and sanitizer flags live on an `INTERFACE` target, not in global `CMAKE_CXX_FLAGS`.
+</details>
+
+<details>
+<summary><b>Q:</b> Why can the TypeScript port be bit-identical to the C++ for the matrix exponential and RK4, but not for the closed form?</summary>
+
+**A:** IEEE 754 requires `+ − × ÷` and `sqrt` to be correctly rounded, so the same operations in the same order give the same bits in C++ and JavaScript. `exp()` has no such guarantee: glibc and V8 may differ in the last bit, and the closed form calls it. Two things had to be right for this: the CLI prints the shortest round-trip form of each double (`std::format("{}")`), so the test reads back the exact numbers, and the port divides Taylor terms by `k` like the C++ does: `x * (1/k)` rounds differently from `x / k`. See `web/tests/parity.test.ts`.
 </details>
 
 <details>
@@ -130,8 +146,8 @@ flowchart LR
 
 ## Try it yourself
 
-1. Add `--activity` to print activities `A = λN` (Bq) instead of atom counts.
-   <details><summary>Hint</summary>Multiply each column by <code>lambdas[i]</code> in <code>main.cpp</code>; the stable member is 0.</details>
+1. Add `--activity` to print activities `A = λN` (Bq) instead of atom counts, and an *atoms / activity* toggle in the web explorer.
+   <details><summary>Hint</summary>Multiply each column by <code>lambdas[i]</code> in <code>main.cpp</code> (the stable member is 0). In the web, do it in <code>main.ts</code> before <code>chart.update</code>; activity is the curve that shows secular equilibrium best.</details>
 2. Add Po-214 to `radon222.txt` and check how much the other curves move.
    <details><summary>Hint</summary>Look up its half-life on NNDC NuDat. RK4's step will collapse to microseconds, so compare methods with <code>--t-max 3600</code>.</details>
 3. Update every half-life in the file from NNDC NuDat and see which curves shift.
@@ -150,3 +166,5 @@ flowchart LR
 - D. Goldberg, "What Every Computer Scientist Should Know About Floating-Point Arithmetic", *ACM Computing Surveys* 23(1), 1991.
 - E. Hairer and G. Wanner, *Solving Ordinary Differential Equations II: Stiff and Differential-Algebraic Problems*.
 - Nuclear data: NNDC NuDat, https://www.nndc.bnl.gov/nudat3/
+- CMake documentation, `cmake-presets(7)` and the `FetchContent` module: https://cmake.org/cmake/help/latest/
+- Clang documentation, AddressSanitizer and UndefinedBehaviorSanitizer: https://clang.llvm.org/docs/AddressSanitizer.html

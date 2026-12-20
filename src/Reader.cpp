@@ -3,6 +3,7 @@
 #include <fstream>
 #include <sstream>
 #include <stdexcept>
+#include <string>
 
 namespace bateman {
 
@@ -40,9 +41,9 @@ std::vector<Nucleus> readChain(std::istream& in) {
     return chain;
 }
 
-std::vector<Nucleus> readChainFile(const std::string& path) {
+std::vector<Nucleus> readChainFile(const std::filesystem::path& path) {
     std::ifstream in(path);
-    if (!in) throw std::runtime_error("cannot open " + path);
+    if (!in) throw std::runtime_error("cannot open " + path.string());
     return readChain(in);
 }
 

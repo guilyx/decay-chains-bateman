@@ -11,15 +11,15 @@ public:
     Nucleus() = default;
     Nucleus(std::string symbol, std::string name, int z, int a, double halfLifeSeconds);
 
-    const std::string& symbol() const { return symbol_; }
-    const std::string& name() const { return name_; }
-    int z() const { return z_; }
-    int a() const { return a_; }
-    std::string label() const;  // "Rn-222"
+    [[nodiscard]] const std::string& symbol() const { return symbol_; }
+    [[nodiscard]] const std::string& name() const { return name_; }
+    [[nodiscard]] int z() const { return z_; }
+    [[nodiscard]] int a() const { return a_; }
+    [[nodiscard]] std::string label() const;  // "Rn-222", or just the symbol when A = 0
 
-    bool isStable() const { return halfLife_ <= 0.0; }
-    double halfLife() const { return halfLife_; }  // seconds, 0 = stable
-    double lambda() const;                         // decay constant ln(2)/T½ in 1/s, 0 if stable
+    [[nodiscard]] bool isStable() const { return halfLife_ <= 0.0; }
+    [[nodiscard]] double halfLife() const { return halfLife_; }  // seconds, 0 = stable
+    [[nodiscard]] double lambda() const;  // decay constant ln(2)/T½ in 1/s, 0 if stable
 
 private:
     std::string symbol_;

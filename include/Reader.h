@@ -1,8 +1,8 @@
 #ifndef BATEMAN_READER_H
 #define BATEMAN_READER_H
 
+#include <filesystem>
 #include <istream>
-#include <string>
 #include <vector>
 
 #include "Nucleus.h"
@@ -14,8 +14,8 @@ namespace bateman {
 //   82 206 Pb     Lead  stable
 // Blank lines and lines starting with '#' are skipped.
 // Throws std::runtime_error with the line number on bad input.
-std::vector<Nucleus> readChain(std::istream& in);
-std::vector<Nucleus> readChainFile(const std::string& path);
+[[nodiscard]] std::vector<Nucleus> readChain(std::istream& in);
+[[nodiscard]] std::vector<Nucleus> readChainFile(const std::filesystem::path& path);
 
 }  // namespace bateman
 

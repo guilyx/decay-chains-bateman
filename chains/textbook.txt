@@ -1,0 +1,6 @@
+# Textbook two-step chain: parent T1/2 = 10 h, daughter T1/2 = 5 h, stable end.
+# After 10 h: 1/2 parent, 1/4 daughter, 1/4 end (worked out in tests/test_bateman.cpp).
+# A = 0 means "not a real nuclide": the label is just the symbol.
+0	0	Parent		Parent		b-	0	36000
+0	0	Daughter	Daughter	b-	0	18000
+0	0	End		End		stable
